@@ -29,6 +29,50 @@ td.memo{text-align:left;color:#555}
 <p id="summary" class="meta">読み込み中…</p>
 </section>
 <section class="card">
+<p style="margin:0">
+<button class="sub" data-open="secSummary">全期間・年別のまとめ</button>
+<button class="sub" data-open="secGraph">推移グラフ</button>
+<button class="sub" data-open="secMonth">月別の分析</button>
+<button class="sub" data-open="secOil">オイル交換の管理</button>
+<button class="sub" data-open="secShaken">車検の記録</button>
+</p>
+</section>
+<section class="card" id="secSummary" style="display:none">
+<h2>全期間・年別のまとめ</h2>
+<div style="overflow-x:auto"><table>
+<thead><tr><th>期間</th><th>回数</th><th>走行</th><th>給油</th><th>燃費</th><th>金額</th></tr></thead>
+<tbody id="yearRows"></tbody>
+</table></div>
+</section>
+<section class="card" id="secGraph" style="display:none">
+<h2>推移グラフ（燃費 km/L）</h2>
+<canvas id="graph" style="width:100%"></canvas>
+<p class="meta">点は給油ごとの燃費、線はその推移だよ。</p>
+</section>
+<section class="card" id="secMonth" style="display:none">
+<h2>月別の分析</h2>
+<div style="overflow-x:auto"><table>
+<thead><tr><th>年月</th><th>回数</th><th>走行</th><th>給油</th><th>燃費</th><th>金額</th></tr></thead>
+<tbody id="monthRows"></tbody>
+</table></div>
+</section>
+<section class="card" id="secOil" style="display:none">
+<h2>オイル交換の管理</h2>
+<p id="oilInfo" class="meta"></p>
+<div style="overflow-x:auto"><table>
+<thead><tr><th>日付</th><th>オド</th><th>前回から</th><th>メモ</th></tr></thead>
+<tbody id="oilRows"></tbody>
+</table></div>
+</section>
+<section class="card" id="secShaken" style="display:none">
+<h2>車検の記録</h2>
+<p id="shakenInfo" class="meta"></p>
+<div style="overflow-x:auto"><table>
+<thead><tr><th>日付</th><th>オド</th><th>メモ</th></tr></thead>
+<tbody id="shakenRows"></tbody>
+</table></div>
+</section>
+<section class="card">
 <h2>記録を追加</h2>
 <p class="meta">レシートとオドメーターの写真は、つむぎに送ると読み取ってここに追加します。自分で打つ場合は下の欄からどうぞ。打った記録はこのスマホの中に保存されます。</p>
 <label>日付</label><input type="date" id="fDate">
@@ -111,6 +155,104 @@ document.getElementById("undoBtn").addEventListener("click", function(){
   localStorage.setItem(KEY, JSON.stringify(m));
   render();
 });
+// 1行メニュー：押したらその項目だけ開く
+Array.prototype.forEach.call(document.querySelectorAll("[data-open]"), function(btn){
+  btn.addEventListener("click", function(){
+    var id = btn.dataset.open;
+    ["secSummary","secGraph","secMonth","secOil","secShaken"].forEach(function(x){
+      document.getElementById(x).style.display = (x===id && document.getElementById(x).style.display==="none") ? "" : "none";
+    });
+    if (id==="secGraph") drawGraph();
+  });
+});
+function withInterval(){
+  var list=all(), prev=null, out=[];
+  list.forEach(function(r,i){
+    var interval=(prev!=null && r.odo!=null)? r.odo-prev : null;
+    out.push({r:r, interval:interval, eff:(interval&&r.fuel)? interval/r.fuel : null, first:i===0});
+    if (r.odo!=null) prev=r.odo;
+  });
+  return out;
+}
+function groupRows(keyFn){
+  var groups={}, order=[];
+  withInterval().forEach(function(x){
+    var k=keyFn(x.r.date);
+    if (!groups[k]){ groups[k]={n:0,km:0,fuel:0,amount:0}; order.push(k); }
+    var g=groups[k]; g.n++;
+    if (!x.first && x.interval>0){ g.km+=x.interval; g.fuel+=x.r.fuel||0; }
+    g.amount+=x.r.amount||0;
+  });
+  return order.sort().reverse().map(function(k){
+    var g=groups[k];
+    return "<tr><td>"+k+"</td><td>"+g.n+"</td><td>"+Math.round(g.km).toLocaleString()+
+      "</td><td>"+g.fuel.toFixed(1)+"</td><td>"+(g.fuel?(g.km/g.fuel).toFixed(1):"-")+
+      "</td><td>"+Math.round(g.amount).toLocaleString()+"</td></tr>";
+  }).join("");
+}
+function drawGraph(){
+  var pts=withInterval().filter(function(x){ return x.eff; });
+  var c=document.getElementById("graph");
+  var W=c.clientWidth||640, H=220;
+  c.width=W*2; c.height=H*2;
+  var g=c.getContext("2d"); g.scale(2,2);
+  var min=14, max=26, pad=28;
+  g.strokeStyle="#ddd"; g.fillStyle="#888"; g.font="11px sans-serif";
+  [15,20,25].forEach(function(v){
+    var y=H-pad-(v-min)/(max-min)*(H-pad*2);
+    g.beginPath(); g.moveTo(pad,y); g.lineTo(W-6,y); g.stroke();
+    g.fillText(v, 4, y+4);
+  });
+  g.strokeStyle="#1a73e8"; g.fillStyle="#1a73e8"; g.lineWidth=1.5;
+  g.beginPath();
+  pts.forEach(function(x,i){
+    var px=pad+i/(pts.length-1)*(W-pad-10);
+    var py=H-pad-(Math.max(min,Math.min(max,x.eff))-min)/(max-min)*(H-pad*2);
+    if (i===0) g.moveTo(px,py); else g.lineTo(px,py);
+  });
+  g.stroke();
+  pts.forEach(function(x,i){
+    var px=pad+i/(pts.length-1)*(W-pad-10);
+    var py=H-pad-(Math.max(min,Math.min(max,x.eff))-min)/(max-min)*(H-pad*2);
+    g.beginPath(); g.arc(px,py,2,0,Math.PI*2); g.fill();
+  });
+  g.fillStyle="#888";
+  g.fillText(pts[0].r.date, pad, H-8);
+  var last=pts[pts.length-1].r.date;
+  g.fillText(last, W-6-g.measureText(last).width, H-8);
+}
+function renderExtra(){
+  document.getElementById("yearRows").innerHTML =
+    groupRows(function(d){ return "全期間"; }).replace("全期間","全期間") +
+    groupRows(function(d){ return d.slice(0,4)+"年"; });
+  document.getElementById("monthRows").innerHTML =
+    groupRows(function(d){ return d.slice(0,7); });
+  var list=all();
+  var oils=list.filter(function(r){ return r.memo && r.memo.indexOf("オイル")>=0; });
+  var html="", prev=null;
+  oils.slice().reverse().forEach(function(r){});
+  oils.forEach(function(r){
+    html = "<tr><td>"+r.date+"</td><td>"+fmt(r.odo,0)+"</td><td>"+
+      (prev!=null? Math.round(r.odo-prev).toLocaleString() : "-")+
+      "</td><td class='memo'>"+r.memo+"</td></tr>" + html;
+    prev=r.odo;
+  });
+  document.getElementById("oilRows").innerHTML=html;
+  if (oils.length){
+    var lastOil=oils[oils.length-1], lastOdo=list[list.length-1].odo;
+    document.getElementById("oilInfo").textContent =
+      "前回交換 "+lastOil.date+"（"+Math.round(lastOil.odo).toLocaleString()+" km）／ 現在 "+Math.round(lastOdo).toLocaleString()+
+      " km で "+Math.round(lastOdo-lastOil.odo).toLocaleString()+" km 走行。交換目安は12,000kmまたは1年。";
+  }
+  var shakens=list.filter(function(r){ return r.memo && r.memo.indexOf("車検")>=0; });
+  document.getElementById("shakenRows").innerHTML = shakens.slice().reverse().map(function(r){
+    return "<tr><td>"+r.date+"</td><td>"+fmt(r.odo,0)+"</td><td class='memo'>"+r.memo+"</td></tr>";
+  }).join("");
+  document.getElementById("shakenInfo").textContent =
+    "次回車検は2028年5月ごろ（カワサキプラザ東大阪）。";
+}
+var _render=render;
+render=function(){ _render(); renderExtra(); };
 render();
 </script>
 </body>
