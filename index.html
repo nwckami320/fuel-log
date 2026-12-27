@@ -45,9 +45,24 @@ td.memo{text-align:left;color:#555}
 </table></div>
 </section>
 <section class="card" id="secGraph" style="display:none">
-<h2>推移グラフ（燃費 km/L）</h2>
+<h2>推移グラフ</h2>
+<p style="margin:0 0 8px">
+<span class="meta">内容：</span>
+<button class="sub" data-metric="eff">燃費</button>
+<button class="sub" data-metric="fuel">給油量</button>
+<button class="sub" data-metric="amount">金額</button>
+<button class="sub" data-metric="price">単価</button>
+<button class="sub" data-metric="interval">区間距離</button>
+</p>
+<p style="margin:0 0 8px">
+<span class="meta">期間：</span>
+<button class="sub" data-period="all">全期間</button>
+<button class="sub" data-period="1">直近1年</button>
+<button class="sub" data-period="3">直近3年</button>
+<button class="sub" data-period="5">直近5年</button>
+</p>
 <canvas id="graph" style="width:100%"></canvas>
-<p class="meta">点は給油ごとの燃費、線はその推移だよ。</p>
+<p class="meta" id="graphInfo"></p>
 </section>
 <section class="card" id="secMonth" style="display:none">
 <h2>月別の分析</h2>
@@ -215,35 +230,61 @@ function groupRows(keyFn){
       "</td><td>"+Math.round(g.amount).toLocaleString()+"</td></tr>";
   }).join("");
 }
+var graphMetric="eff", graphYears=0;
+Array.prototype.forEach.call(document.querySelectorAll("[data-metric]"), function(btn){
+  btn.addEventListener("click", function(){ graphMetric=btn.dataset.metric; drawGraph(); });
+});
+Array.prototype.forEach.call(document.querySelectorAll("[data-period]"), function(btn){
+  btn.addEventListener("click", function(){
+    graphYears = btn.dataset.period==="all" ? 0 : parseInt(btn.dataset.period,10);
+    drawGraph();
+  });
+});
 function drawGraph(){
-  var pts=withInterval().filter(function(x){ return x.eff; });
+  var names={eff:"燃費 km/L",fuel:"給油量 L",amount:"金額 円",price:"単価 円/L",interval:"区間距離 km"};
+  var pts=withInterval().map(function(x){
+    var v = graphMetric==="eff" ? x.eff :
+            graphMetric==="interval" ? x.interval : x.r[graphMetric];
+    return {date:x.r.date, v:v};
+  }).filter(function(p){ return p.v!=null && p.v>0; });
+  if (graphYears && pts.length){
+    var last=new Date(pts[pts.length-1].date);
+    var from=new Date(last); from.setFullYear(from.getFullYear()-graphYears);
+    pts=pts.filter(function(p){ return new Date(p.date) >= from; });
+  }
+  document.getElementById("graphInfo").textContent =
+    names[graphMetric]+"／"+(graphYears? "直近"+graphYears+"年" : "全期間")+"（"+pts.length+"回分）";
   var c=document.getElementById("graph");
   var W=c.clientWidth||640, H=220;
   c.width=W*2; c.height=H*2;
   var g=c.getContext("2d"); g.scale(2,2);
-  var min=14, max=26, pad=28;
+  if (pts.length<2) return;
+  var vals=pts.map(function(p){return p.v;});
+  var min=Math.min.apply(null,vals), max=Math.max.apply(null,vals);
+  var span=(max-min)||1; min-=span*0.1; max+=span*0.1;
+  var pad=44;
   g.strokeStyle="#ddd"; g.fillStyle="#888"; g.font="11px sans-serif";
-  [15,20,25].forEach(function(v){
-    var y=H-pad-(v-min)/(max-min)*(H-pad*2);
+  [min,(min+max)/2,max].forEach(function(v){
+    var y=H-28-(v-min)/(max-min)*(H-56);
     g.beginPath(); g.moveTo(pad,y); g.lineTo(W-6,y); g.stroke();
-    g.fillText(v, 4, y+4);
+    g.fillText(Math.round(v*10)/10, 2, y+4);
   });
   g.strokeStyle="#1a73e8"; g.fillStyle="#1a73e8"; g.lineWidth=1.5;
   g.beginPath();
-  pts.forEach(function(x,i){
+  pts.forEach(function(p,i){
     var px=pad+i/(pts.length-1)*(W-pad-10);
-    var py=H-pad-(Math.max(min,Math.min(max,x.eff))-min)/(max-min)*(H-pad*2);
+    var py=H-28-(p.v-min)/(max-min)*(H-56);
     if (i===0) g.moveTo(px,py); else g.lineTo(px,py);
   });
   g.stroke();
-  pts.forEach(function(x,i){
+  pts.forEach(function(p,i){
     var px=pad+i/(pts.length-1)*(W-pad-10);
-    var py=H-pad-(Math.max(min,Math.min(max,x.eff))-min)/(max-min)*(H-pad*2);
+    var py=H-28-(p.v-min)/(max-min)*(H-56);
     g.beginPath(); g.arc(px,py,2,0,Math.PI*2); g.fill();
   });
   g.fillStyle="#888";
-  g.fillText(pts[0].r.date, pad, H-8);
-  var last=pts[pts.length-1].r.date;
+  g.fillText(pts[0].date, pad, H-8);
+  var last=pts[pts.length-1].date;
   g.fillText(last, W-6-g.measureText(last).width, H-8);
 }
 function renderExtra(){
