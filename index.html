@@ -151,9 +151,11 @@ function render(){
     var r=x.r;
     var d=r.date.split("-");
     var reiwa="R"+(parseInt(d[0],10)-2018)+"/"+d[1]+"/"+d[2];
+    var circleColor = (x.eff && Math.abs(x.eff-best)<0.05) ? "#1e9e57" :
+                      (x.eff && x.eff>=20) ? "#e07b24" : "#0e7c86";
     html += "<div class='hist'>"+(deleteMode?
       "<button class='sub' data-delkey='"+recKey(r)+"' style='background:#c0392b;color:#fff;flex:none'>削除</button>":"")+
-      "<div class='circle'><div class='v'>"+(x.eff?x.eff.toFixed(1):"-")+
+      "<div class='circle' style='background:"+circleColor+"'><div class='v'>"+(x.eff?x.eff.toFixed(1):"-")+
       "</div><div class='u'>km/L</div></div><div class='hcard'><div class='d'>"+reiwa+"</div>"+
       "<div class='l'>オドメーター "+(r.odo!=null?Math.round(r.odo).toLocaleString():"-")+"km"+
       (x.interval?" (+"+Math.round(x.interval)+"km)":"")+"</div>"+
