@@ -151,8 +151,18 @@ document.getElementById("addBtn").addEventListener("click", function(){
   render();
 });
 document.getElementById("undoBtn").addEventListener("click", function(){
-  var m=manual(); m.pop();
+  var m=manual();
+  if (!m.length){
+    document.getElementById("addMsg").textContent="取り消せる手入力がありません。";
+    return;
+  }
+  var last=m[m.length-1];
+  var label=last.date+" オド"+(last.odo!=null?Math.round(last.odo).toLocaleString():"-")+"km"+
+    (last.fuel!=null?" "+last.fuel+"L":"")+(last.memo?" "+last.memo:"");
+  if (!confirm("この入力を消していいですか？\n"+label)) return;
+  m.pop();
   localStorage.setItem(KEY, JSON.stringify(m));
+  document.getElementById("addMsg").textContent="取り消しました。";
   render();
 });
 // 1行メニュー：押したらその項目だけ開く
