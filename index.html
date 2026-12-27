@@ -176,7 +176,15 @@ document.getElementById("addBtn").addEventListener("click", function(){
 });
 document.getElementById("undoBtn").addEventListener("click", function(){
   var box=document.getElementById("deleteList");
-  if (box.innerHTML){ box.innerHTML=""; return; }
+  var btn=document.getElementById("undoBtn");
+  if (box.innerHTML){
+    box.innerHTML="";
+    btn.textContent="データを選んで消す";
+    document.getElementById("addMsg").textContent="閲覧モードに戻りました。";
+    return;
+  }
+  btn.textContent="消去モードを終わる（閲覧モードへ）";
+  document.getElementById("addMsg").textContent="消去モードです。";
   var list=all().slice().reverse();
   box.innerHTML="<p class='meta'>消したいデータを選んでください（新しい順）。</p>"+list.map(function(r){
     return "<p><button class='sub' data-delkey='"+recKey(r)+"'>"+r.date+" オド"+
@@ -194,6 +202,7 @@ document.getElementById("undoBtn").addEventListener("click", function(){
       var hidden=hiddenKeys(); hidden.push(key);
       localStorage.setItem(KEY+"-hidden", JSON.stringify(hidden));
       box.innerHTML="";
+      document.getElementById("undoBtn").textContent="データを選んで消す";
       document.getElementById("addMsg").textContent="消しました。「元に戻す」で戻せます。";
       render();
     });
