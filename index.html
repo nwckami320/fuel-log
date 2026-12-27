@@ -97,7 +97,8 @@ td.memo{text-align:left;color:#555}
 <label>単価 (円/L、空なら自動計算)</label><input type="number" id="fPrice" inputmode="numeric">
 <label>メモ</label><input type="text" id="fMemo">
 <button id="addBtn">追加する</button>
-<button id="undoBtn" class="sub">手入力のデータを選んで消す</button>
+<button id="undoBtn" class="sub">データを選んで消す</button>
+<button id="restoreBtn" class="sub">元に戻す（undo）</button>
 <div id="deleteList"></div>
 <p class="meta" id="addMsg"></p>
 </section>
@@ -116,8 +117,15 @@ var KEY = "fuel-log-manual";
 function manual(){
   try { return JSON.parse(localStorage.getItem(KEY) || "[]"); } catch(e){ return []; }
 }
+function hiddenKeys(){
+  try { return JSON.parse(localStorage.getItem(KEY+"-hidden") || "[]"); } catch(e){ return []; }
+}
+function recKey(r){ return r.date+"|"+r.odo; }
 function all(){
-  return RECORDS.concat(manual()).sort(function(a,b){ return a.date < b.date ? -1 : 1; });
+  var hidden=hiddenKeys();
+  return RECORDS.concat(manual())
+    .filter(function(r){ return hidden.indexOf(recKey(r))<0; })
+    .sort(function(a,b){ return a.date < b.date ? -1 : 1; });
 }
 function fmt(v, d){ return v==null ? "-" : Number(v).toFixed(d); }
 function render(){
@@ -169,31 +177,40 @@ document.getElementById("addBtn").addEventListener("click", function(){
 document.getElementById("undoBtn").addEventListener("click", function(){
   var box=document.getElementById("deleteList");
   if (box.innerHTML){ box.innerHTML=""; return; }
-  var m=manual();
-  if (!m.length){
-    document.getElementById("addMsg").textContent="消せる手入力がありません。";
-    return;
-  }
-  box.innerHTML="<p class='meta'>消したいデータを選んでください。</p>"+m.map(function(r,i){
-    return "<p><button class='sub' data-del='"+i+"'>"+r.date+" オド"+
+  var list=all().slice().reverse();
+  box.innerHTML="<p class='meta'>消したいデータを選んでください（新しい順）。</p>"+list.map(function(r){
+    return "<p><button class='sub' data-delkey='"+recKey(r)+"'>"+r.date+" オド"+
       (r.odo!=null?Math.round(r.odo).toLocaleString():"-")+"km"+
       (r.fuel!=null?" "+r.fuel+"L":"")+(r.memo?" "+r.memo:"")+"</button></p>";
   }).join("");
-  Array.prototype.forEach.call(box.querySelectorAll("[data-del]"), function(btn){
+  Array.prototype.forEach.call(box.querySelectorAll("[data-delkey]"), function(btn){
     btn.addEventListener("click", function(){
-      var idx=parseInt(btn.dataset.del,10);
-      var mm=manual(), r=mm[idx];
+      var key=btn.dataset.delkey;
+      var r=all().filter(function(x){ return recKey(x)===key; })[0];
       if (!r) return;
       var label=r.date+" オド"+(r.odo!=null?Math.round(r.odo).toLocaleString():"-")+"km"+
         (r.fuel!=null?" "+r.fuel+"L":"")+(r.memo?" "+r.memo:"");
       if (!confirm("このデータを消していいですか？\n"+label)) return;
-      mm.splice(idx,1);
-      localStorage.setItem(KEY, JSON.stringify(mm));
+      var hidden=hiddenKeys(); hidden.push(key);
+      localStorage.setItem(KEY+"-hidden", JSON.stringify(hidden));
       box.innerHTML="";
-      document.getElementById("addMsg").textContent="消しました。";
+      document.getElementById("addMsg").textContent="消しました。「元に戻す」で戻せます。";
       render();
     });
   });
+});
+document.getElementById("restoreBtn").addEventListener("click", function(){
+  var hidden=hiddenKeys();
+  if (!hidden.length){
+    document.getElementById("addMsg").textContent="戻せるデータがありません。";
+    return;
+  }
+  var key=hidden[hidden.length-1];
+  if (!confirm("消したデータを1件元に戻しますか？\n"+key.replace("|"," オド")+"km")) return;
+  hidden.pop();
+  localStorage.setItem(KEY+"-hidden", JSON.stringify(hidden));
+  document.getElementById("addMsg").textContent="元に戻しました。";
+  render();
 });
 // 1行メニュー：押したらその項目だけ開く
 Array.prototype.forEach.call(document.querySelectorAll("[data-open]"), function(btn){
