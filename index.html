@@ -5,29 +5,41 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ninja 1000SX 燃費記録</title>
 <style>
-body{font-family:-apple-system,"Hiragino Sans",sans-serif;margin:0;background:#f4f6f8;color:#222}
+body{font-family:-apple-system,"Hiragino Sans",sans-serif;margin:0;background:#111;color:#fff}
 main{max-width:720px;margin:0 auto;padding:16px}
-.card{background:#fff;border-radius:12px;padding:16px;margin-bottom:16px;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.card{background:#1c1c1e;border-radius:16px;padding:16px;margin-bottom:16px}
 h1{font-size:20px} h2{font-size:16px;margin-top:0}
-.meta{color:#666;font-size:13px}
+.meta{color:#aaa;font-size:13px}
 button{background:#1a73e8;color:#fff;border:0;border-radius:8px;padding:8px 14px;font-size:14px;margin:2px}
-button.sub{background:#e8eaed;color:#222}
-input[type=text],input[type=number],input[type=date]{width:100%;box-sizing:border-box;padding:8px;margin:4px 0 10px;border:1px solid #ccc;border-radius:8px;font-size:16px}
-label{font-size:13px;color:#555}
+button.sub{background:#2c2c2e;color:#fff}
+input[type=text],input[type=number],input[type=date]{width:100%;box-sizing:border-box;padding:8px;margin:4px 0 10px;border:1px solid #444;border-radius:8px;font-size:16px;background:#2c2c2e;color:#fff}
+label{font-size:13px;color:#aaa}
 table{width:100%;border-collapse:collapse;font-size:13px}
-th,td{padding:6px 4px;border-bottom:1px solid #eee;text-align:right}
+th,td{padding:6px 4px;border-bottom:1px solid #333;text-align:right}
 th:first-child,td:first-child{text-align:left}
-td.memo{text-align:left;color:#555}
+td.memo{text-align:left;color:#aaa}
 .big{font-size:22px;font-weight:bold}
+.tiles{display:flex;gap:10px}
+.tile{flex:1;border-radius:16px;padding:14px 6px;text-align:center}
+.tile .t{font-size:15px;font-weight:bold;opacity:.75}
+.tile .v{font-size:34px;font-weight:bold;line-height:1.2}
+.tile .u{font-size:15px;font-weight:bold}
+.tile.teal{background:#0e7c86}.tile.orange{background:#e8906f}.tile.purple{background:#6a1fd0}
+.hist{display:flex;gap:12px;align-items:center;margin-bottom:14px}
+.circle{width:92px;height:92px;border-radius:50%;background:#0e7c86;display:flex;flex-direction:column;align-items:center;justify-content:center;flex:none}
+.circle .v{font-size:26px;font-weight:bold;line-height:1.1}
+.circle .u{font-size:13px;font-weight:bold}
+.hcard{flex:1;background:#2c2c2e;border-radius:14px;padding:12px 14px}
+.hcard .d{font-size:19px;font-weight:bold}
+.hcard .l{color:#bbb;font-size:15px;margin-top:2px}
 </style>
 </head>
 <body>
 <main>
 <h1>Ninja 1000SX 燃費記録</h1>
-<section class="card">
-<h2>まとめ</h2>
-<p id="summary" class="meta">読み込み中…</p>
-</section>
+<p class="meta" style="font-weight:bold;letter-spacing:1px">SUMMARY</p>
+<div class="tiles" id="summary"></div>
+<p class="meta" style="font-weight:bold;letter-spacing:1px;margin-top:18px">HISTORY <span id="monthCount" style="float:right"></span></p>
 <section class="card">
 <p style="margin:0">
 <button class="sub" data-open="secSummary">全期間・年別のまとめ</button>
@@ -102,13 +114,7 @@ td.memo{text-align:left;color:#555}
 <div id="deleteList"></div>
 <p class="meta" id="addMsg"></p>
 </section>
-<section class="card">
-<h2>記録一覧</h2>
-<div style="overflow-x:auto"><table>
-<thead><tr><th>日付</th><th>オド</th><th>区間</th><th>給油</th><th>燃費</th><th>金額</th><th>単価</th><th>メモ</th></tr></thead>
-<tbody id="rows"></tbody>
-</table></div>
-</section>
+<div id="rows"></div>
 </main>
 <script>
 // つむぎが写真から読み取った記録はここに追加される
@@ -143,16 +149,28 @@ function render(){
   });
   rows.slice().reverse().forEach(function(x){
     var r=x.r;
-    html += "<tr><td>"+r.date+"</td><td>"+fmt(r.odo,0)+"</td><td>"+fmt(x.interval,0)+
-      "</td><td>"+fmt(r.fuel,2)+"</td><td>"+fmt(x.eff,1)+"</td><td>"+fmt(r.amount,0)+
-      "</td><td>"+fmt(r.price,0)+"</td><td class='memo'>"+(r.memo||"")+"</td></tr>";
+    var d=r.date.split("-");
+    var reiwa="R"+(parseInt(d[0],10)-2018)+"/"+d[1]+"/"+d[2];
+    html += "<div class='hist'><div class='circle'><div class='v'>"+(x.eff?x.eff.toFixed(1):"-")+
+      "</div><div class='u'>km/L</div></div><div class='hcard'><div class='d'>"+reiwa+"</div>"+
+      "<div class='l'>オドメーター "+(r.odo!=null?Math.round(r.odo).toLocaleString():"-")+"km"+
+      (x.interval?" (+"+Math.round(x.interval)+"km)":"")+"</div>"+
+      "<div class='l'>給油量 "+fmt(r.fuel,2)+"L</div>"+
+      "<div class='l'>給油金額 ¥"+(r.amount!=null?Math.round(r.amount).toLocaleString():"-")+
+      (r.price?" (¥"+Math.round(r.price)+"/L)":"")+"</div>"+
+      (r.memo?"<div class='l'>"+r.memo+"</div>":"")+"</div></div>";
   });
   document.getElementById("rows").innerHTML = html;
   var avg = totalFuel ? totalKm/totalFuel : 0;
+  var lastEff=null;
+  for (var j=rows.length-1;j>=0;j--){ if (rows[j].eff){ lastEff=rows[j].eff; break; } }
   document.getElementById("summary").innerHTML =
-    "<span class='big'>通算燃費 "+avg.toFixed(1)+" km/L</span><br>"+
-    "<span class='big'>最高 "+best.toFixed(1)+" km/L</span><br>"+
-    "<span class='big'>総走行距離 "+Math.round(totalKm).toLocaleString()+" km</span>";
+    "<div class='tile teal'><div class='t'>最新</div><div class='v'>"+(lastEff?lastEff.toFixed(1):"-")+"</div><div class='u'>km/L</div></div>"+
+    "<div class='tile orange'><div class='t'>平均</div><div class='v'>"+avg.toFixed(1)+"</div><div class='u'>km/L</div></div>"+
+    "<div class='tile purple'><div class='t'>ベスト</div><div class='v'>"+best.toFixed(1)+"</div><div class='u'>km/L</div></div>";
+  var now=new Date(), ym=now.getFullYear()+"-"+("0"+(now.getMonth()+1)).slice(-2);
+  var mc=list.filter(function(r){ return r.date.slice(0,7)===ym; }).length;
+  document.getElementById("monthCount").textContent="今月 給油回数 "+mc+"回";
 }
 document.getElementById("fDate").value = new Date().toISOString().slice(0,10);
 document.getElementById("addBtn").addEventListener("click", function(){
