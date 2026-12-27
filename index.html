@@ -151,8 +151,10 @@ function render(){
     var r=x.r;
     var d=r.date.split("-");
     var reiwa="R"+(parseInt(d[0],10)-2018)+"/"+d[1]+"/"+d[2];
+    var effs=rows.filter(function(y){return y.eff;}).map(function(y){return y.eff;});
+    var worst=Math.min.apply(null,effs);
     var circleColor = (x.eff && Math.abs(x.eff-best)<0.05) ? "#1e9e57" :
-                      (x.eff && x.eff>=20) ? "#e07b24" : "#0e7c86";
+                      (x.eff && Math.abs(x.eff-worst)<0.05) ? "#e07b24" : "#0e7c86";
     html += "<div class='hist'>"+(deleteMode?
       "<button class='sub' data-delkey='"+recKey(r)+"' style='background:#c0392b;color:#fff;flex:none'>削除</button>":"")+
       "<div class='circle' style='background:"+circleColor+"'><div class='v'>"+(x.eff?x.eff.toFixed(1):"-")+
