@@ -151,7 +151,9 @@ function render(){
     var r=x.r;
     var d=r.date.split("-");
     var reiwa="R"+(parseInt(d[0],10)-2018)+"/"+d[1]+"/"+d[2];
-    html += "<div class='hist'><div class='circle'><div class='v'>"+(x.eff?x.eff.toFixed(1):"-")+
+    html += "<div class='hist'>"+(deleteMode?
+      "<button class='sub' data-delkey='"+recKey(r)+"' style='background:#c0392b;color:#fff;flex:none'>削除</button>":"")+
+      "<div class='circle'><div class='v'>"+(x.eff?x.eff.toFixed(1):"-")+
       "</div><div class='u'>km/L</div></div><div class='hcard'><div class='d'>"+reiwa+"</div>"+
       "<div class='l'>オドメーター "+(r.odo!=null?Math.round(r.odo).toLocaleString():"-")+"km"+
       (x.interval?" (+"+Math.round(x.interval)+"km)":"")+"</div>"+
@@ -161,6 +163,20 @@ function render(){
       (r.memo?"<div class='l'>"+r.memo+"</div>":"")+"</div></div>";
   });
   document.getElementById("rows").innerHTML = html;
+  Array.prototype.forEach.call(document.querySelectorAll("#rows [data-delkey]"), function(btn){
+    btn.addEventListener("click", function(){
+      var key=btn.dataset.delkey;
+      var r=all().filter(function(x){ return recKey(x)===key; })[0];
+      if (!r) return;
+      var label=r.date+" オド"+(r.odo!=null?Math.round(r.odo).toLocaleString():"-")+"km"+
+        (r.fuel!=null?" "+r.fuel+"L":"")+(r.memo?" "+r.memo:"");
+      if (!confirm("このデータを消していいですか？\n"+label)) return;
+      var hidden=hiddenKeys(); hidden.push(key);
+      localStorage.setItem(KEY+"-hidden", JSON.stringify(hidden));
+      document.getElementById("addMsg").textContent="消しました。「元に戻す」で戻せます。";
+      render();
+    });
+  });
   var avg = totalFuel ? totalKm/totalFuel : 0;
   var lastEff=null;
   for (var j=rows.length-1;j>=0;j--){ if (rows[j].eff){ lastEff=rows[j].eff; break; } }
@@ -194,38 +210,12 @@ document.getElementById("addBtn").addEventListener("click", function(){
   render();
 });
 document.getElementById("undoBtn").addEventListener("click", function(){
-  var box=document.getElementById("deleteList");
-  var btn=document.getElementById("undoBtn");
-  if (box.innerHTML){
-    box.innerHTML="";
-    btn.textContent="データを選んで消す";
-    document.getElementById("addMsg").textContent="閲覧モードに戻りました。";
-    return;
-  }
-  btn.textContent="消去モードを終わる（閲覧モードへ）";
-  document.getElementById("addMsg").textContent="消去モードです。";
-  var list=all().slice().reverse();
-  box.innerHTML="<p class='meta'>消したいデータを選んでください（新しい順）。</p>"+list.map(function(r){
-    return "<p><button class='sub' data-delkey='"+recKey(r)+"'>"+r.date+" オド"+
-      (r.odo!=null?Math.round(r.odo).toLocaleString():"-")+"km"+
-      (r.fuel!=null?" "+r.fuel+"L":"")+(r.memo?" "+r.memo:"")+"</button></p>";
-  }).join("");
-  Array.prototype.forEach.call(box.querySelectorAll("[data-delkey]"), function(btn){
-    btn.addEventListener("click", function(){
-      var key=btn.dataset.delkey;
-      var r=all().filter(function(x){ return recKey(x)===key; })[0];
-      if (!r) return;
-      var label=r.date+" オド"+(r.odo!=null?Math.round(r.odo).toLocaleString():"-")+"km"+
-        (r.fuel!=null?" "+r.fuel+"L":"")+(r.memo?" "+r.memo:"");
-      if (!confirm("このデータを消していいですか？\n"+label)) return;
-      var hidden=hiddenKeys(); hidden.push(key);
-      localStorage.setItem(KEY+"-hidden", JSON.stringify(hidden));
-      box.innerHTML="";
-      document.getElementById("undoBtn").textContent="データを選んで消す";
-      document.getElementById("addMsg").textContent="消しました。「元に戻す」で戻せます。";
-      render();
-    });
-  });
+  deleteMode=!deleteMode;
+  document.getElementById("undoBtn").textContent =
+    deleteMode ? "消去モードを終わる（閲覧モードへ）" : "データを選んで消す";
+  document.getElementById("addMsg").textContent =
+    deleteMode ? "消去モードです。左端の削除ボタンで消せます。" : "閲覧モードに戻りました。";
+  render();
 });
 document.getElementById("restoreBtn").addEventListener("click", function(){
   var hidden=hiddenKeys();
@@ -276,6 +266,7 @@ function groupRows(keyFn){
   }).join("");
 }
 var graphMetric="eff", graphYears=0;
+var deleteMode=false;
 Array.prototype.forEach.call(document.querySelectorAll("[data-metric]"), function(btn){
   btn.addEventListener("click", function(){ graphMetric=btn.dataset.metric; drawGraph(); });
 });
