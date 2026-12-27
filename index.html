@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ninja 1000SX 燃費記録</title>
+<style>
+body{font-family:-apple-system,"Hiragino Sans",sans-serif;margin:0;background:#f4f6f8;color:#222}
+main{max-width:720px;margin:0 auto;padding:16px}
+.card{background:#fff;border-radius:12px;padding:16px;margin-bottom:16px;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+h1{font-size:20px} h2{font-size:16px;margin-top:0}
+.meta{color:#666;font-size:13px}
+button{background:#1a73e8;color:#fff;border:0;border-radius:8px;padding:8px 14px;font-size:14px;margin:2px}
+button.sub{background:#e8eaed;color:#222}
+input[type=text],input[type=number],input[type=date]{width:100%;box-sizing:border-box;padding:8px;margin:4px 0 10px;border:1px solid #ccc;border-radius:8px;font-size:16px}
+label{font-size:13px;color:#555}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:6px 4px;border-bottom:1px solid #eee;text-align:right}
+th:first-child,td:first-child{text-align:left}
+td.memo{text-align:left;color:#555}
+.big{font-size:22px;font-weight:bold}
+</style>
+</head>
+<body>
+<main>
+<h1>Ninja 1000SX 燃費記録</h1>
+<section class="card">
+<h2>まとめ</h2>
+<p id="summary" class="meta">読み込み中…</p>
+</section>
+<section class="card">
+<h2>記録を追加</h2>
+<p class="meta">レシートとオドメーターの写真は、つむぎに送ると読み取ってここに追加します。自分で打つ場合は下の欄からどうぞ。打った記録はこのスマホの中に保存されます。</p>
+<label>日付</label><input type="date" id="fDate">
+<label>オドメーター (km)</label><input type="number" id="fOdo" inputmode="decimal">
+<label>給油量 (L)</label><input type="number" id="fFuel" inputmode="decimal" step="0.01">
+<label>金額 (円)</label><input type="number" id="fAmount" inputmode="numeric">
+<label>単価 (円/L、空なら自動計算)</label><input type="number" id="fPrice" inputmode="numeric">
+<label>メモ</label><input type="text" id="fMemo">
+<button id="addBtn">追加する</button>
+<button id="undoBtn" class="sub">最後の手入力を取り消す</button>
+<p class="meta" id="addMsg"></p>
+</section>
+<section class="card">
+<h2>記録一覧</h2>
+<div style="overflow-x:auto"><table>
+<thead><tr><th>日付</th><th>オド</th><th>区間</th><th>給油</th><th>燃費</th><th>金額</th><th>単価</th><th>メモ</th></tr></thead>
+<tbody id="rows"></tbody>
+</table></div>
+</section>
+</main>
+<script>
+// つむぎが写真から読み取った記録はここに追加される
+var RECORDS = [{"date": "2021-05-29", "odo": 8.0, "fuel": 12.0, "amount": 1560.0, "price": 130.0, "memo": "初回給油（納車直後・オドメーター8km）"}, {"date": "2021-05-30", "odo": 247.0, "fuel": 11.86, "amount": 1791.0, "price": 151.0, "memo": ""}, {"date": "2021-06-12", "odo": 525.0, "fuel": 14.77, "amount": 2230.0, "price": 151.0, "memo": ""}, {"date": "2021-06-20", "odo": 640.0, "fuel": 6.19, "amount": 935.0, "price": 151.0, "memo": ""}, {"date": "2021-07-03", "odo": 860.0, "fuel": 11.87, "amount": 1828.0, "price": 154.0, "memo": "オイル・エレメント交換"}, {"date": "2021-07-11", "odo": 1003.0, "fuel": 7.37, "amount": 1157.0, "price": 157.0, "memo": ""}, {"date": "2021-07-17", "odo": 1242.0, "fuel": 12.34, "amount": 1937.0, "price": 157.0, "memo": ""}, {"date": "2021-07-23", "odo": 1519.0, "fuel": 14.18, "amount": 2226.0, "price": 157.0, "memo": ""}, {"date": "2021-08-11", "odo": 1815.0, "fuel": 15.34, "amount": 2362.0, "price": 154.0, "memo": ""}, {"date": "2021-09-19", "odo": 2066.0, "fuel": 14.24, "amount": 2193.0, "price": 154.0, "memo": ""}, {"date": "2021-09-23", "odo": 2266.0, "fuel": 10.2, "amount": 1571.0, "price": 154.0, "memo": ""}, {"date": "2021-10-10", "odo": 2382.0, "fuel": 6.3, "amount": 1027.0, "price": 163.0, "memo": "同日2回給油の1回目"}, {"date": "2021-10-10", "odo": 2623.0, "fuel": 11.68, "amount": 1857.0, "price": 159.0, "memo": "同日2回給油の2回目"}, {"date": "2021-10-24", "odo": 2815.0, "fuel": 11.08, "amount": 1839.0, "price": 166.0, "memo": ""}, {"date": "2021-11-03", "odo": 3091.0, "fuel": 13.73, "amount": 2348.0, "price": 171.0, "memo": "オイル交換"}, {"date": "2021-11-06", "odo": 3295.0, "fuel": 10.76, "amount": 1840.0, "price": 171.0, "memo": ""}, {"date": "2021-12-04", "odo": 3471.0, "fuel": 9.69, "amount": 1618.0, "price": 167.0, "memo": ""}, {"date": "2022-01-09", "odo": 3778.0, "fuel": 15.95, "amount": 2791.0, "price": 175.0, "memo": ""}, {"date": "2022-01-16", "odo": 3978.0, "fuel": 10.46, "amount": 1663.0, "price": 159.0, "memo": ""}, {"date": "2022-02-11", "odo": 4137.0, "fuel": 9.31, "amount": 1564.0, "price": 168.0, "memo": ""}, {"date": "2022-02-25", "odo": 4363.0, "fuel": 11.51, "amount": 1934.0, "price": 168.0, "memo": ""}, {"date": "2022-02-26", "odo": 4540.0, "fuel": 8.77, "amount": 1473.0, "price": 168.0, "memo": ""}, {"date": "2022-03-13", "odo": 4737.0, "fuel": 11.3, "amount": 1955.0, "price": 173.0, "memo": ""}, {"date": "2022-04-10", "odo": 4926.0, "fuel": 11.21, "amount": 1861.0, "price": 166.0, "memo": ""}, {"date": "2022-04-16", "odo": 5176.0, "fuel": 10.95, "amount": 1818.0, "price": 166.0, "memo": "オイル・エレメント交換"}, {"date": "2022-05-04", "odo": 5397.0, "fuel": 12.52, "amount": 2254.0, "price": 180.0, "memo": ""}, {"date": "2022-05-06", "odo": 5578.0, "fuel": 8.27, "amount": 1373.0, "price": 166.0, "memo": ""}, {"date": "2022-05-07", "odo": 5775.0, "fuel": 9.35, "amount": 1683.0, "price": 180.0, "memo": ""}, {"date": "2022-05-15", "odo": 5973.0, "fuel": 9.77, "amount": 1602.0, "price": 164.0, "memo": ""}, {"date": "2022-05-22", "odo": 6119.0, "fuel": 7.37, "amount": 1209.0, "price": 164.0, "memo": ""}, {"date": "2022-06-04", "odo": 6344.0, "fuel": 11.55, "amount": 1929.0, "price": 167.0, "memo": "タイヤ交換（T31）"}, {"date": "2022-06-25", "odo": 6506.2, "fuel": 8.84, "amount": 1503.0, "price": 170.0, "memo": ""}, {"date": "2022-07-08", "odo": 6747.0, "fuel": 12.29, "amount": 2249.0, "price": 183.0, "memo": ""}, {"date": "2022-07-10", "odo": 6950.0, "fuel": 10.33, "amount": 1818.0, "price": 176.0, "memo": ""}, {"date": "2022-07-11", "odo": 7122.0, "fuel": 8.01, "amount": 1369.0, "price": 171.0, "memo": "同日2回給油の1回目"}, {"date": "2022-07-11", "odo": 7340.0, "fuel": 11.05, "amount": 1929.0, "price": 175.0, "memo": "同日2回給油の2回目"}, {"date": "2022-07-12", "odo": 7508.0, "fuel": 6.9, "amount": 1255.0, "price": 182.0, "memo": "ベスト燃費"}, {"date": "2022-07-13", "odo": 7759.0, "fuel": 12.28, "amount": 2159.0, "price": 176.0, "memo": ""}, {"date": "2022-07-14", "odo": 7975.0, "fuel": 9.85, "amount": 1704.0, "price": 173.0, "memo": "同日2回給油の1回目"}, {"date": "2022-07-14", "odo": 8222.0, "fuel": 11.26, "amount": 1948.0, "price": 173.0, "memo": "同日2回給油の2回目"}, {"date": "2022-07-15", "odo": 8442.0, "fuel": 9.2, "amount": 1582.0, "price": 172.0, "memo": "同日2回給油の1回目"}, {"date": "2022-07-15", "odo": 8592.0, "fuel": 7.79, "amount": 1363.0, "price": 175.0, "memo": "同日2回給油の2回目"}, {"date": "2022-07-17", "odo": 8783.0, "fuel": 9.58, "amount": 1619.0, "price": 169.0, "memo": ""}, {"date": "2022-07-18", "odo": 9046.0, "fuel": 12.28, "amount": 2075.0, "price": 169.0, "memo": "オイル交換（2りんかん）"}, {"date": "2022-07-30", "odo": 9376.0, "fuel": 15.98, "amount": 2621.0, "price": 164.0, "memo": ""}, {"date": "2022-08-15", "odo": 9563.0, "fuel": 8.63, "amount": 1527.0, "price": 177.0, "memo": ""}, {"date": "2022-08-19", "odo": 9773.0, "fuel": 10.68, "amount": 1762.0, "price": 165.0, "memo": ""}, {"date": "2022-09-18", "odo": 9912.0, "fuel": 7.25, "amount": 1218.0, "price": 168.0, "memo": ""}, {"date": "2022-10-02", "odo": 10077.0, "fuel": 8.14, "amount": 1376.0, "price": 169.0, "memo": "同日2回給油の1回目"}, {"date": "2022-10-02", "odo": 10271.0, "fuel": 9.09, "amount": 1482.0, "price": 163.0, "memo": "同日2回給油の2回目"}, {"date": "2022-10-16", "odo": 10547.0, "fuel": 15.62, "amount": 2562.0, "price": 164.0, "memo": "オイル・エレメント交換"}, {"date": "2022-10-22", "odo": 10896.0, "fuel": 17.25, "amount": 2864.0, "price": 166.0, "memo": ""}, {"date": "2022-11-04", "odo": 11162.0, "fuel": 13.19, "amount": 2348.0, "price": 178.0, "memo": ""}, {"date": "2022-11-06", "odo": 11394.0, "fuel": 11.15, "amount": 1840.0, "price": 165.0, "memo": ""}, {"date": "2022-11-19", "odo": 11577.0, "fuel": 9.73, "amount": 1576.0, "price": 162.0, "memo": ""}, {"date": "2022-12-03", "odo": 11805.0, "fuel": 11.63, "amount": 2303.0, "price": 198.0, "memo": "同日2回給油の1回目"}, {"date": "2022-12-03", "odo": 12073.0, "fuel": 13.46, "amount": 2127.0, "price": 158.0, "memo": "同日2回給油の2回目"}, {"date": "2023-01-06", "odo": 12259.0, "fuel": 10.21, "amount": 1623.0, "price": 159.0, "memo": "マフラー交換"}, {"date": "2023-03-05", "odo": 12503.0, "fuel": 13.05, "amount": 2114.0, "price": 162.0, "memo": ""}, {"date": "2023-03-19", "odo": 12614.0, "fuel": 6.2, "amount": 1004.0, "price": 162.0, "memo": ""}, {"date": "2023-03-20", "odo": 12908.0, "fuel": 14.69, "amount": 2380.0, "price": 162.0, "memo": "フューエル1"}, {"date": "2023-04-09", "odo": 13164.0, "fuel": 12.33, "amount": 2177.0, "price": 177.0, "memo": "同日2回給油の1回目"}, {"date": "2023-04-09", "odo": 13325.0, "fuel": 8.21, "amount": 1346.0, "price": 164.0, "memo": "同日2回給油の2回目"}, {"date": "2023-05-02", "odo": 13481.0, "fuel": 8.31, "amount": 1330.0, "price": 160.0, "memo": ""}, {"date": "2023-05-03", "odo": 13761.0, "fuel": 13.14, "amount": 2155.0, "price": 164.0, "memo": ""}, {"date": "2023-05-21", "odo": 13936.0, "fuel": 9.87, "amount": 1589.0, "price": 161.0, "memo": "オイル・エレメント交換"}, {"date": "2023-06-17", "odo": 14207.0, "fuel": 14.14, "amount": 2277.0, "price": 161.0, "memo": "タイヤ交換"}, {"date": "2023-07-14", "odo": 14467.0, "fuel": 12.88, "amount": 2640.0, "price": 205.0, "memo": "同日2回給油の1回目"}, {"date": "2023-07-14", "odo": 14712.0, "fuel": 11.05, "amount": 2066.0, "price": 187.0, "memo": "同日2回給油の2回目"}, {"date": "2023-07-16", "odo": 15009.0, "fuel": 14.62, "amount": 2778.0, "price": 190.0, "memo": ""}, {"date": "2023-07-22", "odo": 15319.0, "fuel": 14.32, "amount": 2477.0, "price": 173.0, "memo": ""}, {"date": "2023-09-09", "odo": 15544.0, "fuel": 11.59, "amount": 2121.0, "price": 183.0, "memo": ""}, {"date": "2023-09-18", "odo": 15846.0, "fuel": 14.68, "amount": 2642.0, "price": 180.0, "memo": ""}, {"date": "2023-10-07", "odo": 15954.0, "fuel": 5.85, "amount": 1035.0, "price": 177.0, "memo": "同日2回給油の1回目"}, {"date": "2023-10-07", "odo": 16213.0, "fuel": 12.13, "amount": 2147.0, "price": 177.0, "memo": "同日2回給油の2回目"}, {"date": "2023-10-26", "odo": 16424.0, "fuel": 11.14, "amount": 1860.0, "price": 167.0, "memo": "オイル交換"}, {"date": "2023-10-29", "odo": 16657.0, "fuel": 11.56, "amount": 1931.0, "price": 167.0, "memo": ""}, {"date": "2023-11-04", "odo": 16947.0, "fuel": 14.52, "amount": 2425.0, "price": 167.0, "memo": ""}, {"date": "2023-11-24", "odo": 17228.0, "fuel": 14.16, "amount": 2379.0, "price": 168.0, "memo": ""}, {"date": "2024-02-12", "odo": 17422.0, "fuel": 10.81, "amount": 1816.0, "price": 168.0, "memo": ""}, {"date": "2024-03-01", "odo": 17577.0, "fuel": 8.36, "amount": 1413.0, "price": 169.0, "memo": ""}, {"date": "2024-03-03", "odo": 17903.0, "fuel": 15.95, "amount": 2727.0, "price": 171.0, "memo": ""}, {"date": "2024-03-16", "odo": 18140.0, "fuel": 10.85, "amount": 1823.0, "price": 168.0, "memo": ""}, {"date": "2024-03-30", "odo": 18372.0, "fuel": 10.88, "amount": 1904.0, "price": 175.0, "memo": ""}, {"date": "2024-04-13", "odo": 18533.0, "fuel": 7.46, "amount": 1238.0, "price": 166.0, "memo": ""}, {"date": "2024-04-14", "odo": 18840.0, "fuel": 15.41, "amount": 2558.0, "price": 166.0, "memo": ""}, {"date": "2024-05-02", "odo": 18947.0, "fuel": 6.05, "amount": 1004.0, "price": 166.0, "memo": ""}, {"date": "2024-05-03", "odo": 19142.0, "fuel": 8.88, "amount": 1740.0, "price": 196.0, "memo": ""}, {"date": "2024-05-04", "odo": 19465.0, "fuel": 14.9, "amount": 2473.0, "price": 166.0, "memo": ""}, {"date": "2024-05-25", "odo": 19633.0, "fuel": 10.48, "amount": 1771.0, "price": 169.0, "memo": "車検日（カワサキプラザ東大阪）・オイル、フィルタ交換"}, {"date": "2024-06-13", "odo": 19935.0, "fuel": 14.79, "amount": 2692.0, "price": 182.0, "memo": ""}, {"date": "2024-06-14", "odo": 20250.0, "fuel": 14.61, "amount": 2834.0, "price": 194.0, "memo": ""}, {"date": "2024-06-15", "odo": 20611.0, "fuel": 16.97, "amount": 3139.0, "price": 185.0, "memo": "同日2回給油の1回目"}, {"date": "2024-06-15", "odo": 20871.0, "fuel": 11.28, "amount": 1895.0, "price": 168.0, "memo": "同日2回給油の2回目"}, {"date": "2024-07-07", "odo": 21180.0, "fuel": 13.96, "amount": 2373.0, "price": 170.0, "memo": ""}, {"date": "2024-09-16", "odo": 21443.0, "fuel": 13.48, "amount": 2292.0, "price": 170.0, "memo": ""}, {"date": "2024-09-29", "odo": 21719.0, "fuel": 13.31, "amount": 2236.0, "price": 168.0, "memo": ""}, {"date": "2024-10-12", "odo": 21972.0, "fuel": 12.02, "amount": 2259.0, "price": 188.0, "memo": "同日2回給油の1回目"}, {"date": "2024-10-12", "odo": 22242.0, "fuel": 12.89, "amount": 2436.0, "price": 189.0, "memo": "同日2回給油の2回目"}, {"date": "2024-10-13", "odo": 22498.0, "fuel": 12.37, "amount": 2288.0, "price": 185.0, "memo": ""}, {"date": "2024-10-14", "odo": 22792.0, "fuel": 13.69, "amount": 2273.0, "price": 166.0, "memo": "オイル交換"}, {"date": "2024-11-24", "odo": 22954.0, "fuel": 9.81, "amount": 1648.0, "price": 168.0, "memo": ""}, {"date": "2025-01-03", "odo": 23118.0, "fuel": 10.2, "amount": 1775.0, "price": 174.0, "memo": ""}, {"date": "2025-03-20", "odo": 23310.0, "fuel": 11.25, "amount": 2014.0, "price": 179.0, "memo": ""}, {"date": "2025-03-22", "odo": 23588.0, "fuel": 13.5, "amount": 2417.0, "price": 179.0, "memo": ""}, {"date": "2025-04-20", "odo": 23751.0, "fuel": 9.08, "amount": 1653.0, "price": 182.0, "memo": ""}, {"date": "2025-05-01", "odo": 24084.0, "fuel": 15.24, "amount": 2774.0, "price": 182.0, "memo": ""}, {"date": "2025-05-06", "odo": 24267.0, "fuel": 9.95, "amount": 1801.0, "price": 181.0, "memo": "タイヤ交換"}, {"date": "2025-06-01", "odo": 24508.0, "fuel": 12.44, "amount": 2090.0, "price": 168.0, "memo": "オイル・エレメント交換"}, {"date": "2025-07-11", "odo": 24704.0, "fuel": 10.17, "amount": 1861.0, "price": 183.0, "memo": ""}, {"date": "2025-07-13", "odo": 24904.0, "fuel": 10.23, "amount": 1678.0, "price": 164.0, "memo": ""}, {"date": "2025-07-14", "odo": 25205.0, "fuel": 13.44, "amount": 2406.0, "price": 179.0, "memo": ""}, {"date": "2025-07-15", "odo": 25477.0, "fuel": 12.17, "amount": 2227.0, "price": 183.0, "memo": ""}, {"date": "2025-07-16", "odo": 25738.0, "fuel": 12.01, "amount": 2090.0, "price": 174.0, "memo": "同日2回給油の1回目"}, {"date": "2025-07-16", "odo": 25984.0, "fuel": 11.69, "amount": 2022.0, "price": 173.0, "memo": "同日2回給油の2回目"}, {"date": "2025-07-17", "odo": 26233.0, "fuel": 11.24, "amount": 1967.0, "price": 175.0, "memo": ""}, {"date": "2025-07-18", "odo": 26543.0, "fuel": 14.02, "amount": 2468.0, "price": 176.0, "memo": ""}, {"date": "2025-07-20", "odo": 26801.0, "fuel": 12.35, "amount": 2100.0, "price": 170.0, "memo": ""}, {"date": "2025-08-16", "odo": 27018.0, "fuel": 10.57, "amount": 1797.0, "price": 170.0, "memo": ""}, {"date": "2025-09-21", "odo": 27183.0, "fuel": 8.68, "amount": 1476.0, "price": 170.0, "memo": ""}, {"date": "2025-09-22", "odo": 27513.0, "fuel": 15.17, "amount": 2579.0, "price": 170.0, "memo": ""}, {"date": "2025-10-11", "odo": 27766.0, "fuel": 10.72, "amount": 1994.0, "price": 186.0, "memo": ""}, {"date": "2025-10-12", "odo": 27993.0, "fuel": 11.69, "amount": 2163.0, "price": 185.0, "memo": "同日2回給油の1回目"}, {"date": "2025-10-12", "odo": 28229.0, "fuel": 10.61, "amount": 2016.0, "price": 190.0, "memo": "同日2回給油の2回目"}, {"date": "2025-10-13", "odo": 28467.0, "fuel": 11.44, "amount": 2094.0, "price": 183.0, "memo": "同日2回給油の1回目"}, {"date": "2025-10-13", "odo": 28741.0, "fuel": 12.81, "amount": 2280.0, "price": 178.0, "memo": "オイル交換（同日2回給油の2回目）"}, {"date": "2025-11-16", "odo": 28936.0, "fuel": 10.65, "amount": 1736.0, "price": 163.0, "memo": ""}, {"date": "2025-11-22", "odo": 29226.0, "fuel": 14.68, "amount": 2363.0, "price": 161.0, "memo": "燃料添加剤"}, {"date": "2025-12-20", "odo": 29468.0, "fuel": 12.93, "amount": 1940.0, "price": 150.0, "memo": "燃料添加剤"}, {"date": "2026-01-18", "odo": 29704.0, "fuel": 12.6, "amount": 1827.0, "price": 145.0, "memo": "燃料添加剤"}, {"date": "2026-02-22", "odo": 29982.0, "fuel": 13.67, "amount": 2064.0, "price": 151.0, "memo": ""}, {"date": "2026-03-20", "odo": 30160.0, "fuel": 10.5, "amount": 1782.0, "price": 170.0, "memo": "燃料添加剤"}, {"date": "2026-04-12", "odo": 30360.0, "fuel": 11.08, "amount": 1972.0, "price": 178.0, "memo": "同日2回給油の1回目"}, {"date": "2026-04-12", "odo": 30580.0, "fuel": 9.97, "amount": 1585.0, "price": 159.0, "memo": "同日2回給油の2回目"}, {"date": "2026-04-26", "odo": 30798.0, "fuel": 10.77, "amount": 1756.0, "price": 163.0, "memo": ""}, {"date": "2026-05-05", "odo": 31106.0, "fuel": 14.59, "amount": 2393.0, "price": 164.0, "memo": "オイル・エレメント交換"}, {"date": "2026-05-31", "odo": 31160.0, "fuel": 6.82, "amount": 1130.0, "price": 166.0, "memo": "車検日（カワサキプラザ東大阪）"}, {"date": "2026-07-12", "odo": 31259.0, "fuel": 5.5, "amount": 913.0, "price": 166.0, "memo": "同日2回給油の1回目"}, {"date": "2026-07-12", "odo": 31463.0, "fuel": 9.57, "amount": 1589.0, "price": 166.0, "memo": "同日2回給油の2回目"}, {"date": "2026-08-15", "odo": 31652.0, "fuel": 9.89, "amount": 1642.0, "price": 166.0, "memo": ""}, {"date": "2026-09-22", "odo": 31826.0, "fuel": 8.42, "amount": 1415.0, "price": 168.0, "memo": ""}, {"date": "2026-09-23", "odo": 32013.0, "fuel": 9.44, "amount": 1576.0, "price": 167.0, "memo": ""}, {"date": "2026-11-21", "odo": 32251.0, "fuel": 14.15, "amount": 2391.0, "price": 169.0, "memo": ""}];
+var KEY = "fuel-log-manual";
+function manual(){
+  try { return JSON.parse(localStorage.getItem(KEY) || "[]"); } catch(e){ return []; }
+}
+function all(){
+  return RECORDS.concat(manual()).sort(function(a,b){ return a.date < b.date ? -1 : 1; });
+}
+function fmt(v, d){ return v==null ? "-" : Number(v).toFixed(d); }
+function render(){
+  var list = all();
+  var totalKm=0, totalFuel=0, totalAmount=0, best=0, prevOdo=null, html="";
+  var rows=[];
+  list.forEach(function(r, i){
+    var interval = (prevOdo!=null && r.odo!=null) ? r.odo - prevOdo : null;
+    var eff = (interval && r.fuel) ? interval / r.fuel : null;
+    if (i>0 && interval>0){ totalKm += interval; totalFuel += r.fuel||0; }
+    if (eff && eff>best) best = eff;
+    totalAmount += r.amount||0;
+    rows.push({r:r, interval:interval, eff:eff});
+    if (r.odo!=null) prevOdo = r.odo;
+  });
+  rows.slice().reverse().forEach(function(x){
+    var r=x.r;
+    html += "<tr><td>"+r.date+"</td><td>"+fmt(r.odo,0)+"</td><td>"+fmt(x.interval,0)+
+      "</td><td>"+fmt(r.fuel,2)+"</td><td>"+fmt(x.eff,1)+"</td><td>"+fmt(r.amount,0)+
+      "</td><td>"+fmt(r.price,0)+"</td><td class='memo'>"+(r.memo||"")+"</td></tr>";
+  });
+  document.getElementById("rows").innerHTML = html;
+  var avg = totalFuel ? totalKm/totalFuel : 0;
+  document.getElementById("summary").innerHTML =
+    "記録 <span class='big'>"+list.length+"</span> 回 ／ 通算燃費 <span class='big'>"+avg.toFixed(1)+"</span> km/L ／ 最高 "+best.toFixed(1)+" km/L<br>"+
+    "総走行 "+Math.round(totalKm).toLocaleString()+" km ／ 総給油 "+totalFuel.toFixed(1)+" L ／ ガソリン代合計 "+Math.round(totalAmount).toLocaleString()+" 円";
+}
+document.getElementById("fDate").value = new Date().toISOString().slice(0,10);
+document.getElementById("addBtn").addEventListener("click", function(){
+  var odo=parseFloat(document.getElementById("fOdo").value);
+  var fuel=parseFloat(document.getElementById("fFuel").value);
+  var amount=parseFloat(document.getElementById("fAmount").value);
+  var price=parseFloat(document.getElementById("fPrice").value);
+  if (isNaN(price) && amount && fuel) price = Math.round(amount/fuel);
+  var rec={date:document.getElementById("fDate").value,
+    odo:isNaN(odo)?null:odo, fuel:isNaN(fuel)?null:fuel,
+    amount:isNaN(amount)?null:amount, price:isNaN(price)?null:price,
+    memo:document.getElementById("fMemo").value};
+  if (!rec.date || rec.odo==null){
+    document.getElementById("addMsg").textContent="日付とオドメーターは入れてください。";
+    return;
+  }
+  var m=manual(); m.push(rec);
+  localStorage.setItem(KEY, JSON.stringify(m));
+  document.getElementById("addMsg").textContent="追加しました（このスマホに保存）。つむぎにも伝えると、正式な記録にも入ります。";
+  ["fOdo","fFuel","fAmount","fPrice","fMemo"].forEach(function(id){document.getElementById(id).value="";});
+  render();
+});
+document.getElementById("undoBtn").addEventListener("click", function(){
+  var m=manual(); m.pop();
+  localStorage.setItem(KEY, JSON.stringify(m));
+  render();
+});
+render();
+</script>
+</body>
+</html>
