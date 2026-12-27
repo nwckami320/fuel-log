@@ -150,8 +150,9 @@ function render(){
   document.getElementById("rows").innerHTML = html;
   var avg = totalFuel ? totalKm/totalFuel : 0;
   document.getElementById("summary").innerHTML =
-    "記録 <span class='big'>"+list.length+"</span> 回 ／ 通算燃費 <span class='big'>"+avg.toFixed(1)+"</span> km/L ／ 最高 "+best.toFixed(1)+" km/L<br>"+
-    "総走行 "+Math.round(totalKm).toLocaleString()+" km ／ 総給油 "+totalFuel.toFixed(1)+" L ／ ガソリン代合計 "+Math.round(totalAmount).toLocaleString()+" 円";
+    "<span class='big'>通算燃費 "+avg.toFixed(1)+" km/L</span><br>"+
+    "<span class='big'>最高 "+best.toFixed(1)+" km/L</span><br>"+
+    "<span class='big'>総走行距離 "+Math.round(totalKm).toLocaleString()+" km</span>";
 }
 document.getElementById("fDate").value = new Date().toISOString().slice(0,10);
 document.getElementById("addBtn").addEventListener("click", function(){
